@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日計表アプリ</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <!-- Driver.js (チュートリアル用ライブラリ) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.js.iife.js"></script>
+    
+    <link rel="stylesheet" href="./css/style.css">
+    
+    <!-- Excel & PDF Export Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    
+    <!-- Html2pdf fallback/alternative -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- アクションボタンエリア -->
+        <div class="action-bar no-print">
+            <button id="btn-show-guide" class="btn" style="background-color: #e6a8b7; color: white; margin-right: 15px; border: none;"><i class="fas fa-question-circle"></i> 使い方</button>
+            <button id="btn-save" class="btn btn-primary"><i class="fas fa-save"></i> データを保存</button>
+            <div class="backup-controls">
+                <button id="btn-export-json" class="btn btn-outline-small" title="データをファイルとして保存します"><i class="fas fa-download"></i> データ引継保存</button>
+                <button id="btn-import-json" class="btn btn-outline-small" title="保存したファイルを読み込みます"><i class="fas fa-upload"></i> 引継データ読込</button>
+                <input type="file" id="import-json-file" style="display:none" accept=".json">
+            </div>
+            <div class="spacer"></div>
+            <button id="btn-export-excel-day" class="btn btn-success"><i class="fas fa-file-excel"></i> 日別エクセル出力</button>
+            <button id="btn-export-excel-month" class="btn btn-success"><i class="fas fa-file-excel"></i> 月間集計エクセル</button>
+        </div>
+
+        <div id="print-area" class="print-area">
+            <!-- ヘッダーエリア -->
+            <header class="header">
+                <h1 class="title">日　計　表</h1>
+                <div class="header-inputs">
+                    <div class="input-group date-picker-container no-print">
+                        <label for="date-select"><i class="fas fa-calendar-alt"></i> 日付選択</label>
+                        <div class="date-controls">
+                            <button id="btn-prev-day" class="btn-icon" title="前日"><i class="fas fa-chevron-left"></i></button>
+                            <input type="date" id="date-select" class="large-input">
+                            <button id="btn-next-day" class="btn-icon" title="翌日"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                    <div class="print-only print-date" id="print-date-display">令和○年○月○日</div>
+                    
+                    <div class="input-group office-group">
+                        <label for="office-name">事業所名</label>
+                        <input type="text" id="office-name" class="medium-input" placeholder="事業所名を入力" value="（株）田口自動車整備工場">
+                    </div>
+                </div>
+            </header>
+
+            <!-- サマリーエリア（残高） -->
+            <div class="summary-cards">
+                <div class="card val-card prev-card">
+                    <span class="card-label">前日現金残高</span>
+                    <input type="text" id="prev-balance" class="currency-input large-val" value="0" placeholder="0">
+                </div>
+                <div class="card val-card in-card">
+                    <span class="card-label">入金合計</span>
+                    <span id="total-income" class="large-val readonly-val">0</span>
+                </div>
+                <div class="card val-card out-card">
+                    <span class="card-label">出金合計</span>
+                    <span id="total-expense" class="large-val readonly-val">0</span>
+                </div>
+                <div class="card val-card today-card">
+                    <span class="card-label">本日現金残高</span>
+                    <span id="today-balance" class="large-val readonly-val">0</span>
+                </div>
+            </div>
+
+            <!-- テーブルエリア（左右２列） -->
+            <div class="tables-container">
+                <!-- 入金 -->
+                <div class="table-section income-section">
+                    <h2 class="section-title income-title">入　　　金</h2>
+                    <table class="data-table" id="income-table">
+                        <thead>
+                            <tr>
+                                <th class="col-action no-print"></th>
+                                <th class="col-category">科　目</th>
+                                <th class="col-summary">摘　要</th>
+                                <th class="col-amount">金　額</th>
+                            </tr>
+                        </thead>
+                        <tbody id="income-tbody">
+                            <!-- JSで動的に行を追加 -->
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" class="text-center total-label" style="letter-spacing: 1em;">入金合計</td>
+                                <td class="total-amount" id="income-footer-total">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    <button id="btn-add-income" class="btn btn-outline btn-add no-print"><i class="fas fa-plus"></i> 入金の行を追加</button>
+                    
+                    <!-- 備考（入金表の下） -->
+                    <div class="remarks-section">
+                        <h3 class="remarks-title">備　考</h3>
+                        <textarea id="remarks" rows="5" class="remarks-textarea" placeholder="備考を記入できます"></textarea>
+                    </div>
+                </div>
+
+                <!-- 出金 -->
+                <div class="table-section expense-section">
+                    <h2 class="section-title expense-title">出　　　金</h2>
+                    <table class="data-table" id="expense-table">
+                        <thead>
+                            <tr>
+                                <th class="col-action no-print"></th>
+                                <th class="col-category">科　目</th>
+                                <th class="col-summary">摘　要</th>
+                                <th class="col-amount">金　額</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expense-tbody">
+                            <!-- JSで動的に行を追加 -->
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" class="text-center total-label" style="letter-spacing: 1em;">出金合計</td>
+                                <td class="total-amount" id="expense-footer-total">0</td>
+                            </tr>
+                            <tr class="highlight-row">
+                                <td colspan="3" class="text-center total-label" style="letter-spacing: 1em; font-weight: bold;">本日現金残高</td>
+                                <td class="total-amount" id="today-footer-balance" style="font-weight: bold;">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    <button id="btn-add-expense" class="btn btn-outline btn-add no-print"><i class="fas fa-plus"></i> 出金の行を追加</button>
+                </div>
+            </div>
+            
+        </div>
+        
+        <!-- フッター（通知用） -->
+        <div id="toast-message" class="toast">保存しました</div>
+        
+        <!-- 科目自由入力用データリスト -->
+        <datalist id="income-categories-list"></datalist>
+        <datalist id="expense-categories-list"></datalist>
+    </div>
+
+    <script src="./js/constants.js"></script>
+    <script src="./js/app.js"></script>
+</body>
+</html>
