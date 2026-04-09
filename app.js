@@ -569,6 +569,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- チュートリアルガイド（使い方案内） ---
     function startGuide() {
+        if (!window.driver || !window.driver.js) {
+            console.warn("ガイドライブラリが読み込まれていませんでした。ネットワークを確認してください。");
+            return;
+        }
         const driver = window.driver.js.driver;
         const driverObj = driver({
             showProgress: true,
